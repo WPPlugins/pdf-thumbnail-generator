@@ -1,15 +1,15 @@
 === PDF Thumbnail Generator ===
 Contributors: kubiq
 Donate link: https://www.paypal.me/jakubnovaksl
-Tags: pdf, image, thumbnail, generator, creator
+Tags: pdf, pdf thumbnail, pdf preview, document library, pdf library
 Requires at least: 5.5
 Requires PHP: 5.6
 Tested up to: 7.2
-Stable tag: 1.6
+Stable tag: 1.7
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-Generates thumbnail for PDF files
+Generates thumbnails for PDF files automatically after upload, or for all PDFs already in your Media library
 
 
 == Description ==
@@ -18,7 +18,7 @@ Generates thumbnail for PDF file automatically after file is uploaded to the Med
 
 You can also generate thumbnails for old PDF files that are already in the Media library - you can generate missing thumbnails or regenerate all thumbnails.
 
-<strong>Imagick library must be installed on your server, otherwise this plugin will not work</strong>
+<strong>Imagick library must be installed on your server, otherwise this plugin will not work</strong> (PRO version works also without it)
 
 <ul>
 	<li>automated test after plugin activation to make sure it will work on your server</li>
@@ -31,6 +31,24 @@ You can also generate thumbnails for old PDF files that are already in the Media
 	<li>set image quality of PDF thumbnail (only for jpg)</li>
 	<li>set image file type of PDF thumbnail</li>
 </ul>
+
+## PRO version
+
+[PDF Thumbnail Generator PRO](https://wp-speedup.eu/shop/wordpress-plugins/pro-plugins/pdf-thumbnail-generator-pro/) turns your PDFs into a document library that visitors can search:
+
+<ul>
+	<li><strong>works also without Imagick</strong> - thumbnails are generated in your browser, files are not sent to any external service</li>
+	<li><strong>any page as the thumbnail</strong> - choose it for every PDF right in the Media library</li>
+	<li><strong>PDF library</strong> - block with live preview, Elementor widget, and shortcode for any other editor</li>
+	<li><strong>grid, list or table</strong> with thumbnail, title, description, category, file size, number of pages, date, open and download button</li>
+	<li><strong>search, category filter, sorting</strong> and "Load more" button for visitors</li>
+	<li><strong>PDF categories</strong> - new files are added to the library automatically</li>
+	<li><strong>PDF files from custom fields</strong> (ACF and others) or files attached to the post, also in Query Loop</li>
+	<li><strong>Elementor dynamic tags</strong> - PDF thumbnail, link and file information in any widget</li>
+	<li><strong>hooks and templates</strong> for developers - change arguments, values and the whole layout</li>
+</ul>
+
+It is a standalone plugin and it replaces the free version. Your thumbnails, settings, shortcodes, functions and hooks keep working.
 
 ## Shortcodes
 
@@ -212,6 +230,22 @@ Maybe you want to do something after the thumbnail is generated
 PHP 5.6 or higher
 Imagick extension with PDF support (Ghostscript)
 
+= My server does not support Imagick, what can I do? =
+
+Ask your hosting provider to enable Imagick with PDF support. If it is not possible, then you can use the [PRO version](https://wp-speedup.eu/shop/wordpress-plugins/pro-plugins/pdf-thumbnail-generator-pro/), it can generate thumbnails in your browser.
+
+= Can I use another page than the first one? =
+
+Yes, with the `pdf_thumbnail_page_number` filter. PRO version allows you to choose the page for every PDF in the Media library, without any code.
+
+= How to display a list of PDFs with thumbnails? =
+
+You can use the shortcodes and functions above to build your own list. PRO version has a ready-made PDF library with search and filters.
+
+= What happens with my thumbnails when I switch to PRO? =
+
+Nothing, PRO version uses the same thumbnails and settings.
+
 = PDF thumbnails stored location =
 
 PDF thumbnails are generated in the same directory as original PDF file. Example:
@@ -220,6 +254,11 @@ thumbnail: `/wp-content/uploads/2022/01/example.pdf.png`
 
 
 == Changelog ==
+
+= 1.7 =
+* fixed missing thumbnail for PDF duplicated by WPML or another multilingual plugin
+* fixed thumbnail deleted together with a translated copy of the same PDF
+* information about the PRO version, notice can be closed forever by every admin
 
 = 1.6 =
 * tested on WP 7.2

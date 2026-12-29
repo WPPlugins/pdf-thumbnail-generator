@@ -3,7 +3,7 @@
 	Plugin Name: PDF Thumbnail Generator
 	Plugin URI: https://wp-speedup.eu
 	Description: Generates thumbnail for PDF files
-	Version: 1.6
+	Version: 1.7
 	Requires at least: 5.5
 	Requires PHP: 5.6
 	Author: KubiQ
@@ -25,8 +25,11 @@ if( ! class_exists('pdf_thumbnail_generator') ){
 			add_action( 'init', array( $this, 'plugin_init' ) );
 			add_action( 'add_attachment', array( $this, 'generate_thumbnail' ), 11, 1 );
 			add_action( 'delete_attachment', array( $this, 'delete' ) );
+			add_action( 'added_post_meta', array( $this, 'added_post_meta' ), 10, 4 );
 			add_action( 'wp_ajax_pdf_thumbnail_generate', array( $this, 'ajax_generate' ) );
 			add_action( 'wp_ajax_pdf_thumbnail_regenerate', array( $this, 'ajax_regenerate' ) );
+			add_action( 'wp_ajax_pdf_thumbnail_dismiss_pro', array( $this, 'ajax_dismiss_pro' ) );
+			add_action( 'admin_notices', array( $this, 'pro_notice' ) );
 			add_action( 'admin_enqueue_scripts', array( $this, 'admin_enqueue_scripts' ) );
 			add_action( 'wp_enqueue_media', array( $this, 'enqueue_regenerate_script' ) );
 			add_filter( 'media_row_actions', array( $this, 'media_row_actions' ), 10, 2 );
@@ -60,7 +63,8 @@ if( ! class_exists('pdf_thumbnail_generator') ){
 		function activate(){
 			$error = $this->get_server_error();
 			if( $error ){
-				echo esc_html( $error );
+				echo esc_html( $error ) . ' ';
+				$this->pro_link( 'activation', __( 'PRO version works also without Imagick', 'pdf-thumbnail-generator' ) );
 				exit;
 			}
 		}
@@ -89,7 +93,89 @@ if( ! class_exists('pdf_thumbnail_generator') ){
 
 		function filter_plugin_actions( $links, $file ){
 			array_unshift( $links, '<a href="' . esc_url( $this->get_settings_url() ) . '">' . esc_html__( 'Settings', 'pdf-thumbnail-generator' ) . '</a>' );
+			$links['pro'] = '<a href="' . esc_url( $this->get_pro_url('plugins') ) . '" target="_blank" rel="noopener" style="font-weight:600">' . esc_html__( 'Get PRO', 'pdf-thumbnail-generator' ) . '</a>';
 			return $links;
+		}
+
+		/* PRO version */
+
+		// $place is only for statistics, to know which link is useful
+		function get_pro_url( $place ){
+			return add_query_arg( array(
+				'utm_source' => 'pdf-thumbnail-generator',
+				'utm_medium' => 'plugin',
+				'utm_campaign' => $place,
+			), 'https://wp-speedup.eu/shop/wordpress-plugins/pro-plugins/pdf-thumbnail-generator-pro/' );
+		}
+
+		function pro_link( $place, $text, $class = '' ){
+			echo '<a href="' . esc_url( $this->get_pro_url( $place ) ) . '" target="_blank" rel="noopener" class="' . esc_attr( $class ) . '">' . esc_html( $text ) . '</a>';
+		}
+
+		// every admin can close it forever, and it is displayed only on screens related to plugins and files
+		function pro_notice(){
+			$screen = get_current_screen();
+			if( ! $screen || ! in_array( $screen->id, array( 'dashboard', 'plugins', 'upload' ), true ) ) return;
+			if( ! current_user_can('manage_options') || get_user_meta( get_current_user_id(), 'pdf_thumbnail_pro_dismissed', true ) ) return; ?>
+			<div class="notice notice-info is-dismissible" id="pdf-thumbnail-pro-notice">
+				<p>
+					<strong><?php esc_html_e( 'Turn your PDFs into a document library', 'pdf-thumbnail-generator' ) ?></strong><br>
+					<?php esc_html_e( 'PDF Thumbnail Generator PRO adds a block and an Elementor widget with search and filters. You can choose any page as the thumbnail, and it works also without Imagick.', 'pdf-thumbnail-generator' ) ?>
+				</p>
+				<p><?php $this->pro_link( 'notice', __( 'See the PRO version', 'pdf-thumbnail-generator' ), 'button button-primary' ) ?></p>
+			</div>
+			<script>
+				document.addEventListener( 'click', function( event ){
+					if( ! event.target.closest || ! event.target.closest('#pdf-thumbnail-pro-notice .notice-dismiss') ) return;
+					fetch( <?php echo wp_json_encode( admin_url('admin-ajax.php') ) ?>, {
+						method: 'POST',
+						credentials: 'same-origin',
+						keepalive: true,
+						body: new URLSearchParams({
+							action: 'pdf_thumbnail_dismiss_pro',
+							_ajax_nonce: <?php echo wp_json_encode( wp_create_nonce('pdf_thumbnail_dismiss_pro') ) ?>
+						})
+					});
+				});
+			</script><?php
+		}
+
+		function ajax_dismiss_pro(){
+			check_ajax_referer('pdf_thumbnail_dismiss_pro');
+			update_user_meta( get_current_user_id(), 'pdf_thumbnail_pro_dismissed', 1 );
+			wp_send_json_success();
+		}
+
+		// only on the settings page
+		function pro_banner(){ ?>
+			<div class="pdf-thumbnail-pro">
+				<img src="<?php echo esc_url( plugins_url( 'images/pro.webp', __FILE__ ) ) ?>" width="680" height="425" alt="<?php esc_attr_e( 'PDF library on a website', 'pdf-thumbnail-generator' ) ?>">
+				<div class="pdf-thumbnail-pro-content">
+					<h2>PDF Thumbnail Generator PRO</h2>
+					<ul>
+						<li><?php esc_html_e( 'PDF library as a block, Elementor widget or shortcode', 'pdf-thumbnail-generator' ) ?></li>
+						<li><?php esc_html_e( 'Grid, list or table with search, category filter and sorting', 'pdf-thumbnail-generator' ) ?></li>
+						<li><?php esc_html_e( 'File size, number of pages, date and download button', 'pdf-thumbnail-generator' ) ?></li>
+						<li><?php esc_html_e( 'Any page of the PDF as its thumbnail', 'pdf-thumbnail-generator' ) ?></li>
+						<li><?php esc_html_e( 'PDF files from custom fields, including ACF', 'pdf-thumbnail-generator' ) ?></li>
+						<li><?php esc_html_e( 'Works also without Imagick', 'pdf-thumbnail-generator' ) ?></li>
+					</ul>
+					<p><?php esc_html_e( 'Your thumbnails and settings stay as they are.', 'pdf-thumbnail-generator' ) ?></p>
+					<p><?php $this->pro_link( 'settings', __( 'See the PRO version', 'pdf-thumbnail-generator' ), 'button button-primary button-large' ) ?></p>
+				</div>
+			</div>
+			<style>
+				.pdf-thumbnail-pro{ max-width:340px; margin-top:20px; background:#fff; border:1px solid #c3c4c7; box-sizing:border-box; }
+				.pdf-thumbnail-pro img{ display:block; width:100%; height:auto; border-bottom:1px solid #dcdcde; }
+				.pdf-thumbnail-pro-content{ padding:4px 20px 8px; }
+				.pdf-thumbnail-pro h2{ margin:16px 0 8px; }
+				.pdf-thumbnail-pro ul{ margin:0 0 0 18px; list-style:disc; }
+				@media( min-width:1100px ){
+					.pdf-thumbnail-columns{ display:flex; gap:40px; align-items:flex-start; }
+					.pdf-thumbnail-columns > :first-child{ flex:1; }
+					.pdf-thumbnail-pro{ flex:0 0 340px; }
+				}
+			</style><?php
 		}
 
 		function get_settings_url(){
@@ -109,15 +195,10 @@ if( ! class_exists('pdf_thumbnail_generator') ){
 		}
 
 		function get_pdfs( $only_missing = false ){
-			$pdfs = get_posts( array(
-				'post_type' => 'attachment',
-				'post_mime_type' => 'application/pdf',
-				'post_status' => 'any',
-				'posts_per_page' => -1,
-				'orderby' => 'ID',
-				'order' => 'ASC',
-				'fields' => 'ids',
-			) );
+			global $wpdb;
+			// WPML would return only files in the current language with get_posts
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$pdfs = array_map( 'intval', $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'attachment' AND post_mime_type = 'application/pdf' AND post_status NOT IN ('trash','auto-draft') ORDER BY ID ASC" ) );
 			if( ! $only_missing ) return $pdfs;
 
 			$missing = array();
@@ -149,7 +230,7 @@ if( ! class_exists('pdf_thumbnail_generator') ){
 		function generate_page( $regenerate ){
 			$pdfs = $this->get_pdfs( ! $regenerate );
 
-			wp_register_script( 'pdf-thumbnail-generator', false, array(), '1.6', true );
+			wp_register_script( 'pdf-thumbnail-generator', false, array(), '1.7', true );
 			wp_enqueue_script('pdf-thumbnail-generator');
 			wp_add_inline_script( 'pdf-thumbnail-generator', 'var pdfThumbnails = ' . wp_json_encode( array(
 				'url' => admin_url('admin-ajax.php'),
@@ -167,12 +248,14 @@ if( ! class_exists('pdf_thumbnail_generator') ){
 		done = document.getElementById('pdf-done'),
 		generated = document.getElementById('pdf-generated'),
 		finished = document.getElementById('pdf-finished'),
+		failed = document.getElementById('pdf-failed'),
 		index = 0,
 		count = 0;
 
 	function next(){
 		if( index >= data.ids.length ){
 			finished.style.display = '';
+			if( count < index ) failed.style.display = '';
 			return;
 		}
 		var id = data.ids[ index++ ],
@@ -210,6 +293,7 @@ JS
 					<?php esc_html_e( 'Generated thumbnails:', 'pdf-thumbnail-generator' ) ?> <strong id="pdf-generated">0</strong>
 				</p>
 				<p id="pdf-finished" role="status" style="display:none"><strong><?php esc_html_e( 'Finished.', 'pdf-thumbnail-generator' ) ?></strong></p>
+				<p id="pdf-failed" style="display:none"><?php esc_html_e( 'Some thumbnails could not be generated on your server.', 'pdf-thumbnail-generator' ) ?> <?php $this->pro_link( 'failed', __( 'PRO version can generate them in your browser', 'pdf-thumbnail-generator' ) ) ?></p>
 				<div id="pdf-list"></div>
 				<p><a href="<?php echo esc_url( $this->get_settings_url() ) ?>" class="button button-primary"><?php esc_html_e( 'Back to the settings', 'pdf-thumbnail-generator' ) ?></a></p>
 			</div><?php
@@ -241,6 +325,9 @@ JS
 					'input' => 'html',
 					'html' => '<div class="pdf-thumbnail-field"><img src="' . esc_url( $url ) . '" alt="" style="display:' . ( $url ? 'block' : 'none' ) . ';max-width:150px;max-height:150px;margin-bottom:8px">' . $this->get_regenerate_link( $post->ID ) . '</div>',
 				);
+				if( current_user_can('manage_options') ){
+					$fields['pdf_thumbnail']['helps'] = '<a href="' . esc_url( $this->get_pro_url('media') ) . '" target="_blank" rel="noopener">' . esc_html__( 'Choose another page with PRO', 'pdf-thumbnail-generator' ) . '</a>';
+				}
 			}
 			return $fields;
 		}
@@ -267,7 +354,7 @@ JS
 		function enqueue_regenerate_script(){
 			if( wp_script_is( 'pdf-thumbnail-regenerate', 'registered' ) ) return;
 
-			wp_register_script( 'pdf-thumbnail-regenerate', false, array(), '1.6', true );
+			wp_register_script( 'pdf-thumbnail-regenerate', false, array(), '1.7', true );
 			wp_enqueue_script('pdf-thumbnail-regenerate');
 			wp_add_inline_script( 'pdf-thumbnail-regenerate', 'var pdfThumbnailRegenerate = ' . wp_json_encode( array(
 				'url' => admin_url('admin-ajax.php'),
@@ -347,7 +434,9 @@ JS
 				<div class="wrap">
 					<h1><?php esc_html_e( 'PDF Thumbnails', 'pdf-thumbnail-generator' ) ?></h1>
 					<?php if( $show_update_notice ) echo '<div class="notice notice-success"><p>' . esc_html__( 'Settings saved.', 'pdf-thumbnail-generator' ) . '</p></div>'; ?>
-					<?php if( $server_error ) echo '<div class="notice notice-error"><p>' . esc_html( $server_error ) . '</p></div>'; ?>
+					<?php if( $server_error ) echo '<div class="notice notice-error"><p>' . esc_html( $server_error ) . ' <a href="' . esc_url( $this->get_pro_url('imagick') ) . '" target="_blank" rel="noopener">' . esc_html__( 'PRO version works also without Imagick', 'pdf-thumbnail-generator' ) . '</a></p></div>'; ?>
+					<div class="pdf-thumbnail-columns">
+					<div>
 					<form method="post" action="<?php echo esc_url( $this->get_settings_url() ) ?>">
 						<input type="hidden" name="plugin_sent" value="1">
 						<?php wp_nonce_field( 'save_these_settings', 'settings_nonce' ) ?>
@@ -406,6 +495,9 @@ JS
 					<a href="<?php echo esc_url( add_query_arg( 'generate', 'all', $generate_url ) ) ?>" class="button button-primary">
 						<?php esc_html_e( 'Regenerate all PDF thumbnails', 'pdf-thumbnail-generator' ) ?>
 					</a>
+					</div>
+					<?php $this->pro_banner() ?>
+					</div>
 				</div><?php
 			}
 		}
@@ -416,6 +508,7 @@ JS
 
 			$old_path = $this->get_path( $pdf_id );
 			if( $old_path && ! $regenerate ) return false;
+			if( ! $regenerate && $this->use_copy( $pdf_id ) ) return true;
 
 			$filepath = get_attached_file( $pdf_id );
 			if( ! $filepath || $this->get_server_error() || ! $this->is_pdf_file( $filepath ) ) return false;
@@ -496,6 +589,13 @@ JS
 			}
 
 			update_post_meta( $pdf_id, '_pdf_thumbnail', $new_filename );
+			foreach( $this->get_copies( $pdf_id ) as $copy_id ){
+				$copy_path = $this->get_path( $copy_id );
+				if( $copy_path && $copy_path !== $new_filepath ){
+					wp_delete_file( $copy_path );
+				}
+				update_post_meta( $copy_id, '_pdf_thumbnail', $new_filename );
+			}
 			do_action( 'pdf_thumbnail_generated', $new_filepath, $pdf_id );
 
 			return true;
@@ -569,9 +669,38 @@ JS
 			return $image;
 		}
 
+		// multilingual plugins (e.g. WPML) create another attachment with the same file for every language
+		function get_copies( $pdf_id ){
+			global $wpdb;
+			$file = get_post_meta( $pdf_id, '_wp_attached_file', true );
+			if( ! $file ) return array();
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the same file can be found only by its path
+			return array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
+				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value = %s AND post_id != %d",
+				$file,
+				$pdf_id
+			) ) );
+		}
+
+		function added_post_meta( $meta_id, $pdf_id, $key, $value ){
+			if( $key === '_wp_attached_file' && is_string( $value ) && strtolower( substr( $value, -4 ) ) === '.pdf' ){
+				$this->use_copy( $pdf_id );
+			}
+		}
+
+		// the same file has always the same thumbnail
+		function use_copy( $pdf_id ){
+			foreach( $this->get_copies( $pdf_id ) as $copy_id ){
+				if( ! $this->get_path( $copy_id ) ) continue;
+				update_post_meta( $pdf_id, '_pdf_thumbnail', get_post_meta( $copy_id, '_pdf_thumbnail', true ) );
+				return true;
+			}
+			return false;
+		}
+
 		function delete( $pdf_id ){
 			$thumbnail_filepath = $this->get_path( $pdf_id );
-			if( $thumbnail_filepath ){
+			if( $thumbnail_filepath && ! $this->get_copies( $pdf_id ) ){
 				wp_delete_file( $thumbnail_filepath );
 			}
 		}
